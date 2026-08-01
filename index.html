@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Shoot On Sight</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;600;700;900&family=Barlow:wght@400;500;600&display=swap');
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{background:#0a0a0a;font-family:'Barlow',sans-serif;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    min-height:100vh;padding:14px;color:#fff;}
+
+  .header{text-align:center;margin-bottom:10px;}
+  .header h1{font-family:'Barlow Condensed',sans-serif;font-weight:900;font-size:21px;
+    letter-spacing:2px;text-transform:uppercase;color:#C61D23;}
+  .header p{font-size:11px;color:#555;letter-spacing:1px;text-transform:uppercase;margin-top:2px;}
+
+  .phase-label{font-family:'Barlow Condensed',sans-serif;font-size:14px;font-weight:700;
+    letter-spacing:2px;text-transform:uppercase;color:#fff;background:#C61D23;
+    padding:4px 16px;margin-bottom:8px;min-width:300px;text-align:center;}
+
+  /* Scene */
+  .scene{position:relative;width:380px;height:508px;}
+
+  /* Pitch */
+  .pitch{position:absolute;left:15px;top:25px;width:350px;height:445px;
+    background:#1a5c1a;border:2px solid rgba(255,255,255,.65);
+    background-image:repeating-linear-gradient(180deg,transparent,transparent 45px,
+      rgba(0,0,0,.05) 45px,rgba(0,0,0,.05) 90px);}
+
+  /* Penalty areas */
+  .pen{position:absolute;left:50px;width:280px;border:2px solid rgba(255,255,255,.45);}
+  .pen.top   {top:25px;height:114px;border-top:none;}
+  .pen.bot   {bottom:25px;height:114px;border-bottom:none;}
+
+  /* 6-yard boxes */
+  .six{position:absolute;left:127px;width:126px;border:2px solid rgba(255,255,255,.35);}
+  .six.top   {top:25px;height:38px;border-top:none;}
+  .six.bot   {bottom:25px;height:38px;border-bottom:none;}
+
+  /* Penalty spots */
+  .pspot{position:absolute;left:50%;width:5px;height:5px;
+    background:rgba(255,255,255,.5);border-radius:50%;transform:translateX(-50%);}
+
+  /* Centre */
+  .cline{position:absolute;left:15px;right:15px;top:248px;height:1px;
+    background:rgba(255,255,255,.5);}
+  .ccircle{position:absolute;left:190px;top:248px;width:128px;height:128px;
+    border:1.5px solid rgba(255,255,255,.4);border-radius:50%;
+    transform:translate(-50%,-50%);}
+  .cspot{position:absolute;left:190px;top:248px;width:5px;height:5px;
+    background:rgba(255,255,255,.45);border-radius:50%;transform:translate(-50%,-50%);}
+
+  /* Goals */
+  .goal{position:absolute;left:163px;width:54px;height:13px;
+    border:2.5px solid rgba(255,255,255,.9);background:rgba(255,255,255,.07);}
+  .goal.top{top:12px;border-bottom:none;}
+  .goal.bot{bottom:12px;border-top:none;}
+
+  /* Goal flash */
+  .gflash{position:absolute;pointer-events:none;opacity:0;transition:opacity .3s;z-index:6;}
+  .gflash.show{opacity:1;}
+
+  /* Outcome call-out */
+  .otxt{position:absolute;left:0;width:380px;text-align:center;
+    font-family:'Barlow Condensed',sans-serif;
+    font-size:22px;font-weight:900;letter-spacing:3px;text-transform:uppercase;
+    opacity:0;transition:opacity .3s;z-index:28;pointer-events:none;
+    text-shadow:0 0 16px currentColor;}
+  .otxt.show{opacity:1;}
+
+  /* Score display */
+  .score-bar{position:absolute;top:0;left:0;right:0;
+    display:flex;justify-content:center;align-items:center;gap:12px;z-index:20;}
+  .score-box{font-family:'Barlow Condensed',sans-serif;font-size:18px;font-weight:900;
+    letter-spacing:1px;padding:2px 10px;transition:background .3s;}
+  .score-box.red {background:#C61D23;color:#fff;}
+  .score-box.blue{background:#1a6eb5;color:#fff;}
+  .score-sep{font-family:'Barlow Condensed',sans-serif;font-size:14px;
+    color:#444;font-weight:700;}
+
+  /* Players */
+  .player{position:absolute;width:24px;height:24px;border-radius:50%;
+    display:flex;align-items:center;justify-content:center;
+    font-family:'Barlow Condensed',sans-serif;font-size:9px;font-weight:700;color:#fff;
+    border:2px solid rgba(255,255,255,.22);
+    transition:left .78s cubic-bezier(.4,0,.2,1),top .78s cubic-bezier(.4,0,.2,1);
+    z-index:10;}
+  .player.red {background:#C61D23;box-shadow:0 0 8px rgba(198,29,35,.5);}
+  .player.blue{background:#1a6eb5;box-shadow:0 0 8px rgba(26,110,181,.5);}
+  .player.gk  {border-radius:4px;font-size:8px;border-color:rgba(255,255,255,.6);}
+  .player.red.gk {background:#8b1010;}
+  .player.blue.gk{background:#0e3d6e;}
+  .player.has-ball{border-color:#fff;border-width:3px;}
+
+  /* Ball */
+  .ball{position:absolute;width:13px;height:13px;border-radius:50%;
+    background:#fff;border:1px solid #ccc;z-index:20;
+    transition:left .78s cubic-bezier(.4,0,.2,1),top .78s cubic-bezier(.4,0,.2,1);
+    box-shadow:0 0 9px rgba(255,255,255,.9);}
+
+  /* Arrows SVG */
+  .arr-svg{position:absolute;top:0;left:0;width:380px;height:508px;
+    pointer-events:none;z-index:8;}
+
+  /* Possession indicator */
+  .poss{position:absolute;bottom:0;left:0;right:0;
+    text-align:center;font-family:'Barlow Condensed',sans-serif;
+    font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;
+    color:#555;padding-bottom:2px;}
+
+  /* Points key */
+  .pkey{display:flex;gap:8px;margin-top:10px;justify-content:center;flex-wrap:wrap;max-width:380px;}
+  .pk{font-family:'Barlow Condensed',sans-serif;font-size:10px;font-weight:700;
+    letter-spacing:1px;text-transform:uppercase;color:#666;
+    border:1px solid #222;padding:4px 8px;display:flex;align-items:center;gap:6px;
+    transition:all .3s;}
+  .pk b{font-size:14px;font-weight:900;}
+  .pk.p1{--c:#9a9a9a;} .pk.p2{--c:#f0a500;} .pk.p3{--c:#22b56e;}
+  .pk.hot{color:#fff;border-color:var(--c);background:color-mix(in srgb, var(--c) 18%, transparent);}
+  .pk.hot b{color:var(--c);}
+
+  .step-indicators{display:flex;gap:6px;margin-top:8px;}
+  .step-dot{width:7px;height:7px;border-radius:50%;background:#222;transition:background .3s;}
+  .step-dot.active{background:#C61D23;}.step-dot.done{background:#444;}
+
+  .desc{font-size:11px;color:#555;text-align:center;max-width:370px;
+    margin-top:6px;line-height:1.5;min-height:28px;}
+
+  .controls{display:flex;gap:8px;margin-top:10px;}
+  .btn{font-family:'Barlow Condensed',sans-serif;font-size:13px;font-weight:700;
+    letter-spacing:1.5px;text-transform:uppercase;padding:7px 16px;
+    border:none;cursor:pointer;transition:all .2s;}
+  .btnp{background:#C61D23;color:#fff;}.btnp:hover{background:#e02228;}
+  .btns{background:transparent;color:#555;border:1px solid #222;}
+  .btns:hover{border-color:#555;color:#bbb;}
+
+  /* TSI Logo */
+  .tsi-logo-wrap{display:flex;justify-content:center;padding:0 0 12px;width:100%;}
+  .tsi-logo{height:38px;width:auto;display:block;}
+</style>
+</head>
+<body>
+
+<div class="tsi-logo-wrap"><img class="tsi-logo" alt="TSI" src="data:image/jpeg;base64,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"></div>
+
+<div class="header">
+  <h1>Shoot On Sight</h1>
+  <p>5v5 Scrimmage — Points For Every Shot</p>
+</div>
+<div class="phase-label" id="phaseLabel">Set Up</div>
+
+<div class="scene">
+  <!-- Pitch markings -->
+  <div class="pitch"></div>
+  <div class="pen top"></div>
+  <div class="pen bot"></div>
+  <div class="six top"></div>
+  <div class="six bot"></div>
+  <div class="pspot" style="top:101px;"></div>
+  <div class="pspot" style="bottom:101px;"></div>
+  <div class="cline"></div>
+  <div class="ccircle"></div>
+  <div class="cspot"></div>
+  <div class="goal top"></div>
+  <div class="goal bot"></div>
+
+  <!-- Score display -->
+  <div class="score-bar">
+    <div class="score-box red" id="scoreRed">0</div>
+    <div class="score-sep">—</div>
+    <div class="score-box blue" id="scoreBlue">0</div>
+  </div>
+
+  <!-- Goal flash overlays -->
+  <div class="gflash" id="gfTop"
+    style="left:15px;top:25px;width:350px;height:114px;
+    background:rgba(198,29,35,.14);border:2px solid #C61D23;"></div>
+  <div class="gflash" id="gfBot"
+    style="left:15px;bottom:25px;width:350px;height:114px;
+    background:rgba(26,110,181,.14);border:2px solid #1a6eb5;"></div>
+
+  <!-- Outcome call-out -->
+  <div class="otxt" id="otxt" style="top:238px;">1 POINT</div>
+
+  <!-- Arrows -->
+  <svg class="arr-svg" id="arrSvg" viewBox="0 0 380 508">
+    <defs>
+      <marker id="mR" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+        <path d="M0,0 L7,3.5 L0,7 Z" fill="#C61D23"/></marker>
+      <marker id="mB" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+        <path d="M0,0 L7,3.5 L0,7 Z" fill="#1a6eb5"/></marker>
+      <marker id="mS" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+        <path d="M0,0 L8,4 L0,8 Z" fill="#ffffff"/></marker>
+    </defs>
+    <!-- Previous passes in this attack (faded) -->
+    <path id="prev1" fill="none" stroke-width="1.6" stroke-dasharray="6,3" opacity="0"/>
+    <path id="prev2" fill="none" stroke-width="1.6" stroke-dasharray="6,3" opacity="0"/>
+    <!-- Current pass (dashed, team colour) -->
+    <path id="passArrow" fill="none" stroke-width="1.9" stroke-dasharray="6,3" opacity="0"/>
+    <!-- Shot (solid white) -->
+    <path id="shotArrow" fill="none" stroke="#fff" stroke-width="2.6" marker-end="url(#mS)" opacity="0"/>
+  </svg>
+
+  <div class="poss" id="possLbl"></div>
+</div>
+
+<div class="pkey">
+  <div class="pk p1" id="pk1"><b>1</b> Shot wide or blocked</div>
+  <div class="pk p2" id="pk2"><b>2</b> On target — saved or post/crossbar</div>
+  <div class="pk p3" id="pk3"><b>3</b> Scored</div>
+</div>
+
+<div class="step-indicators" id="stepDots"></div>
+<div class="desc" id="desc"></div>
+
+<div class="controls">
+  <button class="btn btns" id="prevBtn" onclick="go(-1)">← Back</button>
+  <button class="btn btnp" id="playBtn" onclick="toggleAuto()">▶ Auto</button>
+  <button class="btn btns" id="nextBtn" onclick="go(1)">Next →</button>
+</div>
+
+<script>
+// ── Helpers ────────────────────────────────────────────────────────────
+const pp = (cx,cy)=>[cx-12, cy-12];    // 24px player, top-left from centre
+const bb = (cx,cy)=>[cx-6.5, cy-6.5];  // 13px ball
+
+// Pass arrow — pulled back off both players
+function arw(fx,fy,tx,ty){
+  const dx=tx-fx, dy=ty-fy, len=Math.sqrt(dx*dx+dy*dy)||1;
+  const ox=dx/len*14, oy=dy/len*14;
+  return `M${fx+ox},${fy+oy} L${tx-ox},${ty-oy}`;
+}
+// Shot arrow — starts off the striker's boot, runs right up to the ball
+function shot(fx,fy,tx,ty){
+  const dx=tx-fx, dy=ty-fy, len=Math.sqrt(dx*dx+dy*dy)||1;
+  const s=12/len, e=3/len;
+  return `M${fx+dx*s},${fy+dy*s} L${tx-dx*e},${ty-dy*e}`;
+}
+
+// ── Phase data ──────────────────────────────────────────────────────────
+// Pitch y 25–470. Top goal x163–217 at y12–25. Bottom goal y470–483.
+// Red attacks NORTH (top), Blue attacks SOUTH (bottom).
+const PH = [
+
+// 0 — Set up
+{ label:"Set Up",
+  poss:"Shoot on sight — every shot scores something", scoreR:0, scoreB:0,
+  pass:null, team:null, prev:[], shot:null, goalTop:false, goalBot:false, pts:null, otxt:'',
+  rgk:pp(190,462), rd1:pp(130,385), rd2:pp(252,380), rm1:pp(187,270), rf1:pp(188,152),
+  bgk:pp(190,48),  bd1:pp(130,95),  bd2:pp(252,90),  bm1:pp(215,200), bf1:pp(178,308),
+  ball:bb(187,275), hasBall:'rm1',
+  desc:"Normal 5v5 scrimmage. The only change is the scoring — you get points for shooting, not just for scoring. Wide or blocked is 1, on target is 2, in the net is 3."
+},
+
+// ── Example 1 — RED, shot wide (1 point) ─────────────────────
+{ label:"Red — Build From The Back",
+  poss:"🔴 Red possession", scoreR:0, scoreB:0,
+  pass:[[190,462],[118,370]], team:'red', prev:[], shot:null,
+  goalTop:false, goalBot:false, pts:null, otxt:'',
+  rgk:pp(190,462), rd1:pp(118,370), rd2:pp(255,368), rm1:pp(180,262), rf1:pp(190,150),
+  bgk:pp(190,48),  bd1:pp(132,100), bd2:pp(250,96),  bm1:pp(205,215), bf1:pp(168,300),
+  ball:bb(118,370), hasBall:'rd1',
+  desc:"Red start it from the keeper. The left defender drops wide to receive and Blue's striker comes up to press the ball."
+},
+{ label:"Red — Into Midfield",
+  poss:"🔴 Red — building", scoreR:0, scoreB:0,
+  pass:[[118,370],[165,250]], team:'red', prev:[[190,462],[118,370]], shot:null,
+  goalTop:false, goalBot:false, pts:null, otxt:'',
+  rgk:pp(190,458), rd1:pp(120,360), rd2:pp(258,352), rm1:pp(165,250), rf1:pp(196,140),
+  bgk:pp(190,48),  bd1:pp(134,104), bd2:pp(248,100), bm1:pp(185,228), bf1:pp(160,285),
+  ball:bb(165,250), hasBall:'rm1',
+  desc:"He plays past the press into the midfielder, who has dropped off his marker and takes it on the half turn facing forward."
+},
+{ label:"Red — Forward To The Striker",
+  poss:"🔴 Red — attacking", scoreR:0, scoreB:0,
+  pass:[[165,250],[200,120]], team:'red', prev:[[118,370],[165,250]], shot:null,
+  goalTop:false, goalBot:false, pts:null, otxt:'',
+  rgk:pp(190,458), rd1:pp(124,350), rd2:pp(262,300), rm1:pp(178,232), rf1:pp(200,120),
+  bgk:pp(190,48),  bd1:pp(140,108), bd2:pp(245,105), bm1:pp(196,205), bf1:pp(158,272),
+  ball:bb(200,120), hasBall:'rf1',
+  desc:"Third pass and Red are in. The striker has spun off the centre back to the edge of the box, right back pushing on outside him."
+},
+{ label:"Shot Wide — 1 Point",
+  poss:"🔴 Red — 1 point", scoreR:1, scoreB:0,
+  pass:null, team:'red', prev:[[165,250],[200,120]], shot:[[200,120],[240,16]],
+  goalTop:false, goalBot:false, pts:1, otxt:'1 Point — Shot Wide',
+  rgk:pp(190,458), rd1:pp(124,350), rd2:pp(262,300), rm1:pp(178,232), rf1:pp(200,120),
+  bgk:pp(190,48),  bd1:pp(140,108), bd2:pp(245,105), bm1:pp(196,205), bf1:pp(158,272),
+  ball:bb(240,16), hasBall:'',
+  desc:"He hits it first time and drags it wide of the far post. It still counts — 1 point for having the shot."
+},
+
+// ── Example 2 — BLUE, shot blocked (1 point) ─────────────────
+{ label:"Blue — Build From The Back",
+  poss:"🔵 Blue possession", scoreR:1, scoreB:0,
+  pass:[[190,50],[258,105]], team:'blue', prev:[], shot:null,
+  goalTop:false, goalBot:false, pts:null, otxt:'',
+  rgk:pp(190,460), rd1:pp(134,368), rd2:pp(252,360), rm1:pp(182,268), rf1:pp(200,145),
+  bgk:pp(190,50),  bd1:pp(126,100), bd2:pp(258,105), bm1:pp(212,200), bf1:pp(180,300),
+  ball:bb(258,105), hasBall:'bd2',
+  desc:"Blue's turn. The keeper rolls it out to the right defender and Red's striker pushes up to squeeze them in."
+},
+{ label:"Blue — Switch Through Midfield",
+  poss:"🔵 Blue — building", scoreR:1, scoreB:0,
+  pass:[[258,105],[196,215]], team:'blue', prev:[[190,50],[258,105]], shot:null,
+  goalTop:false, goalBot:false, pts:null, otxt:'',
+  rgk:pp(190,460), rd1:pp(150,362), rd2:pp(248,364), rm1:pp(188,240), rf1:pp(206,158),
+  bgk:pp(190,52),  bd1:pp(128,104), bd2:pp(262,120), bm1:pp(196,215), bf1:pp(184,300),
+  ball:bb(196,215), hasBall:'bm1',
+  desc:"He waits for the press to commit and finds the midfielder inside him. Red's midfielder has to come out and chase it."
+},
+{ label:"Blue — Into The Striker",
+  poss:"🔵 Blue — attacking", scoreR:1, scoreB:0,
+  pass:[[196,215],[182,320]], team:'blue', prev:[[258,105],[196,215]], shot:null,
+  goalTop:false, goalBot:false, pts:null, otxt:'',
+  rgk:pp(190,460), rd1:pp(176,362), rd2:pp(248,368), rm1:pp(190,258), rf1:pp(204,168),
+  bgk:pp(190,52),  bd1:pp(132,110), bd2:pp(258,140), bm1:pp(200,236), bf1:pp(182,320),
+  ball:bb(182,320), hasBall:'bf1',
+  desc:"Third pass into the striker, who checks back to meet it. A Red defender is already sliding across to get in front of the shot."
+},
+{ label:"Shot Blocked — 1 Point",
+  poss:"🔵 Blue — 1 point", scoreR:1, scoreB:1,
+  pass:null, team:'blue', prev:[[196,215],[182,320]], shot:[[182,320],[178,346]],
+  goalTop:false, goalBot:false, pts:1, otxt:'1 Point — Shot Blocked',
+  rgk:pp(190,460), rd1:pp(176,362), rd2:pp(248,368), rm1:pp(190,258), rf1:pp(204,168),
+  bgk:pp(190,52),  bd1:pp(132,110), bd2:pp(258,140), bm1:pp(200,236), bf1:pp(182,320),
+  ball:bb(178,346), hasBall:'',
+  desc:"He shoots anyway and the defender blocks it. Blocked is the same as wide — 1 point. Never pass up the shot to look for a better one."
+},
+
+// ── Example 3 — RED, on target, saved (2 points) ─────────────
+{ label:"Red — Out To The Right",
+  poss:"🔴 Red possession", scoreR:1, scoreB:1,
+  pass:[[190,462],[258,340]], team:'red', prev:[], shot:null,
+  goalTop:false, goalBot:false, pts:null, otxt:'',
+  rgk:pp(190,462), rd1:pp(132,378), rd2:pp(258,340), rm1:pp(184,268), rf1:pp(190,150),
+  bgk:pp(190,48),  bd1:pp(130,98),  bd2:pp(250,94),  bm1:pp(210,205), bf1:pp(176,300),
+  ball:bb(258,340), hasBall:'rd2',
+  desc:"Red restart, this time down the right. The full back takes it on the front foot with space to carry."
+},
+{ label:"Red — Combine And Turn",
+  poss:"🔴 Red — building", scoreR:1, scoreB:1,
+  pass:[[258,340],[196,236]], team:'red', prev:[[190,462],[258,340]], shot:null,
+  goalTop:false, goalBot:false, pts:null, otxt:'',
+  rgk:pp(190,460), rd1:pp(136,362), rd2:pp(262,300), rm1:pp(196,236), rf1:pp(186,142),
+  bgk:pp(190,48),  bd1:pp(132,100), bd2:pp(246,98),  bm1:pp(200,214), bf1:pp(172,286),
+  ball:bb(196,236), hasBall:'rm1',
+  desc:"He drives forward and gives it inside to the midfielder, then keeps running past him on the overlap."
+},
+{ label:"Red — Slipped Through",
+  poss:"🔴 Red — attacking", scoreR:1, scoreB:1,
+  pass:[[196,236],[190,100]], team:'red', prev:[[258,340],[196,236]], shot:null,
+  goalTop:false, goalBot:false, pts:null, otxt:'',
+  rgk:pp(190,460), rd1:pp(140,352), rd2:pp(258,270), rm1:pp(190,226), rf1:pp(190,100),
+  bgk:pp(190,48),  bd1:pp(134,104), bd2:pp(244,100), bm1:pp(196,200), bf1:pp(170,272),
+  ball:bb(190,100), hasBall:'rf1',
+  desc:"The midfielder slides it between the two centre backs and the striker runs onto it around the penalty spot."
+},
+{ label:"Saved — 2 Points",
+  poss:"🔴 Red — 2 points", scoreR:3, scoreB:1,
+  pass:null, team:'red', prev:[[196,236],[190,100]], shot:[[190,100],[190,46]],
+  goalTop:false, goalBot:false, pts:2, otxt:'2 Points — On Target, Saved',
+  rgk:pp(190,460), rd1:pp(140,352), rd2:pp(258,270), rm1:pp(190,226), rf1:pp(190,100),
+  bgk:pp(190,48),  bd1:pp(134,104), bd2:pp(244,100), bm1:pp(196,200), bf1:pp(170,272),
+  ball:bb(190,44), hasBall:'',
+  desc:"Struck on target and the keeper holds it. Forcing a save is worth double a shot that misses — 2 points. Red lead 3–1."
+},
+
+// ── Example 4 — BLUE, off the post (2 points) ────────────────
+{ label:"Blue — Keeper Starts It",
+  poss:"🔵 Blue possession", scoreR:3, scoreB:1,
+  pass:[[190,50],[124,108]], team:'blue', prev:[], shot:null,
+  goalTop:false, goalBot:false, pts:null, otxt:'',
+  rgk:pp(190,458), rd1:pp(146,364), rd2:pp(248,358), rm1:pp(184,266), rf1:pp(196,152),
+  bgk:pp(190,50),  bd1:pp(124,108), bd2:pp(252,98),  bm1:pp(210,204), bf1:pp(178,300),
+  ball:bb(124,108), hasBall:'bd1',
+  desc:"Blue go again, out to the left defender this time."
+},
+{ label:"Blue — Third Man Run",
+  poss:"🔵 Blue — building", scoreR:3, scoreB:1,
+  pass:[[124,108],[198,222]], team:'blue', prev:[[190,50],[124,108]], shot:null,
+  goalTop:false, goalBot:false, pts:null, otxt:'',
+  rgk:pp(190,458), rd1:pp(150,366), rd2:pp(246,360), rm1:pp(190,246), rf1:pp(200,160),
+  bgk:pp(190,52),  bd1:pp(126,130), bd2:pp(254,120), bm1:pp(198,222), bf1:pp(158,318),
+  ball:bb(198,222), hasBall:'bm1',
+  desc:"He carries it forward and gives it to the midfielder. As that pass travels the striker peels off his marker toward the left channel."
+},
+{ label:"Blue — Round The Corner",
+  poss:"🔵 Blue — attacking", scoreR:3, scoreB:1,
+  pass:[[198,222],[170,355]], team:'blue', prev:[[124,108],[198,222]], shot:null,
+  goalTop:false, goalBot:false, pts:null, otxt:'',
+  rgk:pp(188,458), rd1:pp(150,368), rd2:pp(246,362), rm1:pp(190,262), rf1:pp(198,168),
+  bgk:pp(190,52),  bd1:pp(130,150), bd2:pp(252,140), bm1:pp(200,248), bf1:pp(170,355),
+  ball:bb(170,355), hasBall:'bf1',
+  desc:"Round the corner into the striker's path. He is across his man on the angle with the box in front of him."
+},
+{ label:"Off The Post — 2 Points",
+  poss:"🔵 Blue — 2 points", scoreR:3, scoreB:3,
+  pass:null, team:'blue', prev:[[198,222],[170,355]], shot:[[170,355],[164,468]],
+  goalTop:false, goalBot:false, pts:2, otxt:'2 Points — Off The Post',
+  rgk:pp(188,458), rd1:pp(150,368), rd2:pp(246,362), rm1:pp(190,262), rf1:pp(198,168),
+  bgk:pp(190,52),  bd1:pp(130,150), bd2:pp(252,140), bm1:pp(200,248), bf1:pp(170,355),
+  ball:bb(164,468), hasBall:'',
+  desc:"He takes it on early, beats the keeper and it comes back off the near post. Post or crossbar counts the same as a save — 2 points. Level at 3–3."
+},
+
+// ── Example 5 — RED, scored (3 points) ───────────────────────
+{ label:"Red — Play Out Left",
+  poss:"🔴 Red possession", scoreR:3, scoreB:3,
+  pass:[[190,460],[128,372]], team:'red', prev:[], shot:null,
+  goalTop:false, goalBot:false, pts:null, otxt:'',
+  rgk:pp(190,460), rd1:pp(128,372), rd2:pp(252,368), rm1:pp(186,266), rf1:pp(190,150),
+  bgk:pp(190,48),  bd1:pp(130,98),  bd2:pp(250,96),  bm1:pp(212,202), bf1:pp(176,300),
+  ball:bb(128,372), hasBall:'rd1',
+  desc:"Last one. Red play out to the left and draw Blue over to that side."
+},
+{ label:"Red — Switch The Play",
+  poss:"🔴 Red — building", scoreR:3, scoreB:3,
+  pass:[[128,372],[258,300]], team:'red', prev:[[190,460],[128,372]], shot:null,
+  goalTop:false, goalBot:false, pts:null, otxt:'',
+  rgk:pp(190,460), rd1:pp(130,356), rd2:pp(258,300), rm1:pp(184,254), rf1:pp(188,144),
+  bgk:pp(190,48),  bd1:pp(126,112), bd2:pp(244,104), bm1:pp(196,212), bf1:pp(168,282),
+  ball:bb(258,300), hasBall:'rd2',
+  desc:"Blue slide across, so Red switch it early to the right back, who is already high up the line and facing forward."
+},
+{ label:"Red — Into The Box",
+  poss:"🔴 Red — attacking", scoreR:3, scoreB:3,
+  pass:[[258,300],[205,110]], team:'red', prev:[[128,372],[258,300]], shot:null,
+  goalTop:false, goalBot:false, pts:null, otxt:'',
+  rgk:pp(190,460), rd1:pp(136,340), rd2:pp(258,240), rm1:pp(186,220), rf1:pp(205,110),
+  bgk:pp(190,48),  bd1:pp(132,108), bd2:pp(238,100), bm1:pp(200,190), bf1:pp(166,262),
+  ball:bb(205,110), hasBall:'rf1',
+  desc:"He drives on and clips it into the striker, who has run across the centre back to the right side of the box and opens his body up."
+},
+{ label:"Scored — 3 Points",
+  poss:"🔴 Red scores — 3 points", scoreR:6, scoreB:3,
+  pass:null, team:'red', prev:[[258,300],[205,110]], shot:[[205,110],[172,18]],
+  goalTop:true, goalBot:false, pts:3, otxt:'3 Points — Scored',
+  rgk:pp(190,460), rd1:pp(136,340), rd2:pp(258,240), rm1:pp(186,220), rf1:pp(205,110),
+  bgk:pp(190,48),  bd1:pp(132,108), bd2:pp(238,100), bm1:pp(200,190), bf1:pp(166,262),
+  ball:bb(172,18), hasBall:'',
+  desc:"Across the keeper and into the far corner — the full 3 points. Red finish 6–3 having had five shots to Blue's two."
+},
+];
+
+// ── DOM ────────────────────────────────────────────────────────────────
+const scene = document.querySelector('.scene');
+const IDS = ['rgk','rd1','rd2','rm1','rf1','bgk','bd1','bd2','bm1','bf1'];
+const GCLS = {
+  rgk:'player red gk', rd1:'player red', rd2:'player red', rm1:'player red', rf1:'player red',
+  bgk:'player blue gk',bd1:'player blue',bd2:'player blue',bm1:'player blue',bf1:'player blue',
+};
+const GLBL = {
+  rgk:'GK',rd1:'D',rd2:'D',rm1:'M',rf1:'▲',
+  bgk:'GK',bd1:'D',bd2:'D',bm1:'M',bf1:'▲',
+};
+const pEls = {};
+IDS.forEach(id=>{
+  const el=document.createElement('div');
+  el.id=id; el.className=GCLS[id]; el.textContent=GLBL[id];
+  scene.appendChild(el); pEls[id]=el;
+});
+const ballEl=document.createElement('div');
+ballEl.className='ball'; scene.appendChild(ballEl);
+
+const PT_COLOR={1:'#9a9a9a',2:'#f0a500',3:'#22b56e'};
+const TEAM_COLOR={red:'#C61D23',blue:'#1a6eb5'};
+const TEAM_MARKER={red:'url(#mR)',blue:'url(#mB)'};
+
+// ── Render ──────────────────────────────────────────────────────────────
+let current=0, isAuto=false, timer=null;
+
+function applyPhase(idx){
+  const ph=PH[idx];
+  IDS.forEach(id=>{
+    pEls[id].className = GCLS[id] + (id===ph.hasBall?' has-ball':'');
+    pEls[id].style.left = ph[id][0]+'px';
+    pEls[id].style.top  = ph[id][1]+'px';
+  });
+  ballEl.style.left=ph.ball[0]+'px';
+  ballEl.style.top =ph.ball[1]+'px';
+
+  // Current pass
+  const pa=document.getElementById('passArrow');
+  if(ph.pass){
+    pa.setAttribute('d', arw(ph.pass[0][0],ph.pass[0][1], ph.pass[1][0],ph.pass[1][1]));
+    pa.setAttribute('stroke', TEAM_COLOR[ph.team]);
+    pa.setAttribute('marker-end', TEAM_MARKER[ph.team]);
+    pa.setAttribute('opacity','0.9');
+  } else pa.setAttribute('opacity','0');
+
+  // Earlier passes in the same attack, faded
+  ['prev1','prev2'].forEach((id,i)=>{
+    const el=document.getElementById(id);
+    const seg=(ph.prev||[]).length && i===0 ? ph.prev : null;
+    if(seg){
+      el.setAttribute('d', arw(seg[0][0],seg[0][1], seg[1][0],seg[1][1]));
+      el.setAttribute('stroke', TEAM_COLOR[ph.team]);
+      el.setAttribute('opacity','0.28');
+    } else el.setAttribute('opacity','0');
+  });
+
+  // Shot
+  const sa=document.getElementById('shotArrow');
+  if(ph.shot){
+    sa.setAttribute('d', shot(ph.shot[0][0],ph.shot[0][1], ph.shot[1][0],ph.shot[1][1]));
+    sa.setAttribute('opacity','0.95');
+  } else sa.setAttribute('opacity','0');
+
+  // Goal flash (only on a scored goal)
+  document.getElementById('gfTop').classList.toggle('show',ph.goalTop);
+  document.getElementById('gfBot').classList.toggle('show',ph.goalBot);
+
+  // Outcome call-out
+  const ot=document.getElementById('otxt');
+  ot.classList.toggle('show', !!ph.otxt);
+  if(ph.otxt){ ot.textContent=ph.otxt; ot.style.color=PT_COLOR[ph.pts]; }
+
+  // Points key highlight
+  [1,2,3].forEach(n=>
+    document.getElementById('pk'+n).classList.toggle('hot', ph.pts===n));
+
+  // Score
+  document.getElementById('scoreRed').textContent=ph.scoreR;
+  document.getElementById('scoreBlue').textContent=ph.scoreB;
+
+  // UI
+  document.getElementById('phaseLabel').textContent=ph.label;
+  document.getElementById('possLbl').textContent=ph.poss;
+  document.getElementById('desc').textContent=ph.desc;
+  document.querySelectorAll('.step-dot').forEach((d,i)=>{
+    d.classList.toggle('active',i===idx);
+    d.classList.toggle('done',i<idx);
+  });
+  document.getElementById('prevBtn').style.opacity=idx===0?'0.3':'1';
+  document.getElementById('nextBtn').style.opacity=idx===PH.length-1?'0.3':'1';
+}
+
+function go(dir){
+  const n=Math.max(0,Math.min(PH.length-1,current+dir));
+  if(n!==current){current=n;applyPhase(current);}
+  if(current===PH.length-1&&isAuto) stopAuto();
+}
+function toggleAuto(){
+  if(isAuto){stopAuto();return;}
+  isAuto=true;document.getElementById('playBtn').textContent='⏸ Pause';
+  if(current===PH.length-1){current=0;applyPhase(0);}
+  timer=setInterval(()=>{
+    if(current<PH.length-1){current++;applyPhase(current);}
+    else stopAuto();
+  },2400);
+}
+function stopAuto(){
+  isAuto=false;clearInterval(timer);
+  document.getElementById('playBtn').textContent='▶ Auto';
+}
+
+PH.forEach((_,i)=>{
+  const d=document.createElement('div');d.className='step-dot';
+  document.getElementById('stepDots').appendChild(d);
+});
+applyPhase(0);
+</script>
+</body>
+</html>
